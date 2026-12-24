@@ -20,7 +20,6 @@ jobs:
           curl -L --fail --retry 3 https://aka.doubaocdn.com/s/MPAYNFLmj6 -o src/platformio.ini
           curl -L --fail --retry 3 https://aka.doubaocdn.com/s/0bxNjcLlrV -o src/partitions.csv
           wc -c src/*
-          grep -n "待机默认\|endZone\|转向流水" src/main.cpp | head
 
       - uses: actions/setup-python@v5
         with:
@@ -44,14 +43,12 @@ jobs:
           cp src/.pio/build/esp32-c3/firmware.bin ambient-c3-99-ota-app.bin
           ls -l ambient-c3-99-ota-*.bin
 
-      - name: Publish base64 bins to output branch
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p out
-          base64 -w0 ambient-c3-99-ota-app.bin > out/app.b64
-          base64 -w0 ambient-c3-99-ota-merged.bin > out/merged.b64
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git checkout --orphan build-output
-          git add out
-          git commit -m "build output ${GITHUB_SHA}"
-          git push -f origin build-output
+          gh release create "build-${GITHUB_RUN_NUMBER}" \
+            --target "$GITHUB_SHA" \
+            --title "ambient 99 build ${GITHUB_RUN_NUMBER}" \
+            --notes "Auto-built from latest source, center breathing + end 1/6 turn flow" \
+            ambient-c3-99-ota-app.bin ambient-c3-99-ota-merged.bin
