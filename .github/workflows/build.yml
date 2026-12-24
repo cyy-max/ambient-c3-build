@@ -1,0 +1,57 @@
+name: Build ambient 99 firmware
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch sources
+        run: |
+          mkdir -p src
+          curl -L --fail --retry 3 https://aka.doubaocdn.com/s/snl5Fq9U8n -o src/main.cpp
+          curl -L --fail --retry 3 https://aka.doubaocdn.com/s/HHVctCEoFZ -o src/ota.h
+          curl -L --fail --retry 3 https://aka.doubaocdn.com/s/MPAYNFLmj6 -o src/platformio.ini
+          curl -L --fail --retry 3 https://aka.doubaocdn.com/s/0bxNjcLlrV -o src/partitions.csv
+          wc -c src/*
+          grep -n "待机默认\|endZone\|转向流水" src/main.cpp | head
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO and esptool
+        run: pip install --upgrade platformio esptool
+
+      - name: Build firmware (99 LEDs, BLE OTA included)
+        run: pio run -d src
+
+      - name: Merge full flash image
+        run: |
+          python -m esptool --chip esp32c3 merge_bin \
+            -o ambient-c3-99-ota-merged.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 4MB \
+            0x0 src/.pio/build/esp32-c3/bootloader.bin \
+            0x8000 src/.pio/build/esp32-c3/partitions.bin \
+            0xe000 $HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 src/.pio/build/esp32-c3/firmware.bin
+          cp src/.pio/build/esp32-c3/firmware.bin ambient-c3-99-ota-app.bin
+          ls -l ambient-c3-99-ota-*.bin
+
+      - name: Publish base64 bins to output branch
+        run: |
+          mkdir -p out
+          base64 -w0 ambient-c3-99-ota-app.bin > out/app.b64
+          base64 -w0 ambient-c3-99-ota-merged.bin > out/merged.b64
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git checkout --orphan build-output
+          git add out
+          git commit -m "build output ${GITHUB_SHA}"
+          git push -f origin build-output
