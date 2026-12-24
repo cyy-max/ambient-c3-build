@@ -37,10 +37,10 @@ jobs:
             0x10000 src/.pio/build/esp32-c3/firmware.bin
           cp src/.pio/build/esp32-c3/firmware.bin ambient-c3-99-ota-app.bin
 
-      - name: Upload bins to public host
+      - name: Upload bins to catbox
         run: |
-          APP_URL=$(curl -sS -A 'Mozilla/5.0' -F "file=@ambient-c3-99-ota-app.bin" https://0x0.st | tr -d '\r\n')
-          MERGED_URL=$(curl -sS -A 'Mozilla/5.0' -F "file=@ambient-c3-99-ota-merged.bin" https://0x0.st | tr -d '\r\n')
+          APP_URL=$(curl -sS --retry 3 -F "reqtype=fileupload" -F "fileToUpload=@ambient-c3-99-ota-app.bin" https://catbox.moe/user/api.php | tr -d '\r\n')
+          MERGED_URL=$(curl -sS --retry 3 -F "reqtype=fileupload" -F "fileToUpload=@ambient-c3-99-ota-merged.bin" https://catbox.moe/user/api.php | tr -d '\r\n')
           echo "APP_URL=$APP_URL"
           echo "MERGED_URL=$MERGED_URL"
           {
