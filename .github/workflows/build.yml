@@ -3,10 +3,6 @@ name: Build ambient 99 firmware
 on:
   push:
     branches: [ main ]
-  workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -27,7 +23,7 @@ jobs:
       - name: Install PlatformIO and esptool
         run: pip install --upgrade platformio esptool
 
-      - name: Build firmware (99 LEDs, BLE OTA included)
+      - name: Build firmware
         run: pio run -d src
 
       - name: Merge full flash image
@@ -40,26 +36,15 @@ jobs:
             0xe000 $HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
             0x10000 src/.pio/build/esp32-c3/firmware.bin
           cp src/.pio/build/esp32-c3/firmware.bin ambient-c3-99-ota-app.bin
-          ls -l ambient-c3-99-ota-*.bin
 
-      - name: Publish release via REST API
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Upload bins to public host
         run: |
-          python3 - <<'PY'
-          import os, json, urllib.request, time
-          tok=os.environ['GH_TOKEN']; repo=os.environ['GITHUB_REPOSITORY']; sha=os.environ['GITHUB_SHA']; num=os.environ['GITHUB_RUN_NUMBER']
-          h={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'ci'}
-          def call(url, data=None, headers=None, method=None):
-              hh=dict(h); hh.update(headers or {})
-              req=urllib.request.Request(url, data=data, headers=hh, method=method)
-              with urllib.request.urlopen(req, timeout=120) as r: return r.read()
-          body=json.dumps({'tag_name':'build-'+num,'target_commitish':sha,'name':'ambient 99 build '+num,'body':'Auto-built: center breathing + end 1/6 turn flow'}).encode()
-          rel=json.loads(call('https://api.github.com/repos/'+repo+'/releases', data=body, headers={'Content-Type':'application/json'}, method='POST'))
-          up=rel['upload_url'].split('{')[0]
-          for fn in ['ambient-c3-99-ota-app.bin','ambient-c3-99-ota-merged.bin']:
-              data=open(fn,'rb').read()
-              call(up+'?name='+fn, data=data, headers={'Content-Type':'application/octet-stream'}, method='POST')
-              print('uploaded', fn, len(data))
-          print('RELEASE', rel['html_url'])
-          PY
+          APP_URL=$(curl -sS -A 'Mozilla/5.0' -F "file=@ambient-c3-99-ota-app.bin" https://0x0.st | tr -d '\r\n')
+          MERGED_URL=$(curl -sS -A 'Mozilla/5.0' -F "file=@ambient-c3-99-ota-merged.bin" https://0x0.st | tr -d '\r\n')
+          echo "APP_URL=$APP_URL"
+          echo "MERGED_URL=$MERGED_URL"
+          {
+            echo "### ambient 99 build ${GITHUB_RUN_NUMBER}"
+            echo "- APP_URL: ${APP_URL}"
+            echo "- MERGED_URL: ${MERGED_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
