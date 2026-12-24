@@ -48,7 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${GITHUB_RUN_NUMBER}" \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "ambient 99 build ${GITHUB_RUN_NUMBER}" \
-            --notes "Auto-built from latest source, center breathing + end 1/6 turn flow" \
+            --notes "Auto-built: center breathing + end 1/6 turn flow" \
             ambient-c3-99-ota-app.bin ambient-c3-99-ota-merged.bin
